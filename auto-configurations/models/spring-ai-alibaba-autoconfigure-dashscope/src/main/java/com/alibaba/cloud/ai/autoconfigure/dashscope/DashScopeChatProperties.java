@@ -22,6 +22,7 @@ import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.ChatCompletionRe
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.ChatCompletionRequest.Parameters.SearchOptions;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.ChatCompletionRequest.Parameters.Skill;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.ChatCompletionRequest.Parameters.Tool;
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeCacheStrategy;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.dashscope.common.DashScopeChatApiConstants;
 import com.alibaba.cloud.ai.dashscope.spec.DashScopeModel.ChatModel;
@@ -71,6 +72,17 @@ public class DashScopeChatProperties extends DashScopeParentProperties {
     private @Nullable Integer topK;
 
     private @Nullable Boolean enableThinking;
+
+    /** Placement of explicit DashScope prompt cache breakpoints. */
+    private @Nullable DashScopeCacheStrategy cacheStrategy;
+
+    public @Nullable DashScopeCacheStrategy getCacheStrategy() {
+        return this.cacheStrategy;
+    }
+
+    public void setCacheStrategy(@Nullable DashScopeCacheStrategy cacheStrategy) {
+        this.cacheStrategy = cacheStrategy;
+    }
 
     private @Nullable Boolean preserveThinking;
 
@@ -452,6 +464,7 @@ public class DashScopeChatProperties extends DashScopeParentProperties {
                 .topP(this.topP)
                 .topK(this.topK)
                 .enableThinking(this.enableThinking)
+                .cacheStrategy(this.cacheStrategy)
                 .preserveThinking(this.preserveThinking)
                 .thinkingBudget(this.thinkingBudget)
                 .reasoningEffort(this.reasoningEffort)

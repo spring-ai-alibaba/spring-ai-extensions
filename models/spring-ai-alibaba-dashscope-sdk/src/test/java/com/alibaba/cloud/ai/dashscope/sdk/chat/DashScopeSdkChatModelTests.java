@@ -16,6 +16,7 @@
 
 package com.alibaba.cloud.ai.dashscope.sdk.chat;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeCacheStrategy;
 import com.alibaba.dashscope.aigc.generation.GenerationOutput;
 import com.alibaba.dashscope.aigc.generation.GenerationParam;
 import com.alibaba.dashscope.aigc.generation.GenerationResult;
@@ -27,6 +28,7 @@ import io.reactivex.Flowable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.messages.part.MediaPart;
@@ -101,13 +103,22 @@ class DashScopeSdkChatModelTests {
 	void testStreamChatCompletion() {
 		GenerationResult chunk1 = createResult("I am ", null, false);
 		GenerationResult chunk2 = createResult("streaming", "stop", false);
+		chunk2.setUsage(GenerationUsage.builder().inputTokens(2304).outputTokens(128)
+			.promptTokensDetails(GenerationUsage.PromptTokensDetails.builder()
+				.cachedTokens(1024).cacheCreationInputTokens(1024).build()).build());
 		this.generationClient.streamResult = Flowable.just(chunk1, chunk2);
 
 		Flux<ChatResponse> responses = this.chatModel.stream(new Prompt(List.of(new UserMessage("Hi"))));
 
 		StepVerifier.create(responses)
 			.assertNext(response -> assertThat(response.getResult().getOutput().getText()).isEqualTo("I am "))
-			.assertNext(response -> assertThat(response.getResult().getOutput().getText()).isEqualTo("streaming"))
+			.assertNext(response -> {
+				assertThat(response.getResult().getOutput().getText()).isEqualTo("streaming");
+				var usage = response.getMetadata().getUsage();
+				assertThat(usage.getPromptTokens()).isEqualTo(2304);
+				assertThat(usage.getCacheReadInputTokens()).isEqualTo(1024L);
+				assertThat(usage.getCacheWriteInputTokens()).isEqualTo(1024L);
+			})
 			.verifyComplete();
 	}
 
@@ -324,6 +335,17 @@ class DashScopeSdkChatModelTests {
 	}
 
 	@Test
+	void writesCacheControlIntoTheSdkTextRequest() {
+		var options = DashScopeSdkChatOptions.builder().model(TEST_MODEL)
+			.cacheStrategy(DashScopeCacheStrategy.SYSTEM_ONLY).build().copy();
+		var request = this.chatModel.createRequest(
+				new Prompt(List.of(new SystemMessage("Stable context"), new UserMessage("Question")), options), true);
+		var body = JsonMapper.shared().readTree(request.getInput().toString());
+		assertThat(body.at("/messages/0/content/0/cache_control/type").asText()).isEqualTo("ephemeral");
+		assertThat(body.at("/messages/1/content").asText()).isEqualTo("Question");
+	}
+
+	@Test
 	void roundTripsMultimodalSdkContentOverHttp() throws Exception {
 		String blocks = """
 				[{"text":"before "},{"image":"https://example.test/image.png"},
@@ -356,6 +378,12 @@ class DashScopeSdkChatModelTests {
 			model.call(new Prompt(List.of(output, new UserMessage("Continue")), options));
 			var content = JsonMapper.shared().readTree(recorded.get()).at("/input/messages/0/content");
 			assertThat(content).isEqualTo(JsonMapper.shared().readTree(blocks));
+
+			var cached = options.mutate().cacheStrategy(DashScopeCacheStrategy.CONVERSATION_HISTORY).build();
+			model.call(new Prompt(List.of(output, new UserMessage("Continue")), cached));
+			var cachedContent = JsonMapper.shared().readTree(recorded.get()).at("/input/messages/0/content");
+			assertThat(cachedContent.get(1)).isEqualTo(content.get(1));
+			assertThat(cachedContent.at("/3/cache_control/type").asText()).isEqualTo("ephemeral");
 		}
 		finally {
 			server.stop(0);

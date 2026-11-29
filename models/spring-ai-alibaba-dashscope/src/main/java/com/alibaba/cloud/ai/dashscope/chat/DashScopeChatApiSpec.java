@@ -1144,7 +1144,7 @@ public class DashScopeChatApiSpec {
 			@JsonProperty("audio_tokens") Integer audioTokens, @JsonProperty("seconds") Integer seconds,
 			@JsonProperty("input_tokens_details") InputTokenDetailed inputTokensDetails,
 			@JsonProperty("output_tokens_details") OutputTokenDetailed outputTokensDetails,
-			@JsonProperty("prompt_tokens_details") PromptTokenDetailed promptTokenDetailed) {
+			@JsonProperty("prompt_tokens_details") @Nullable PromptTokenDetailed promptTokenDetailed) {
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
@@ -1158,14 +1158,25 @@ public class DashScopeChatApiSpec {
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record PromptTokenDetailed(@JsonProperty("cached_tokens") Integer cachedTokens,
-			@JsonProperty("cache_creation") CacheCreation cacheCreation,
-			@JsonProperty("cache_creation_input_tokens") Integer cacheCreationInputTokens,
-			@JsonProperty("cache_type") String cacheType) {
+	public record PromptTokenDetailed(@JsonProperty("cached_tokens") @Nullable Integer cachedTokens,
+			@JsonProperty("cache_creation") @Nullable CacheCreation cacheCreation,
+			@JsonProperty("cache_creation_input_tokens") @Nullable Integer cacheCreationInputTokens,
+			@JsonProperty("cache_type") @Nullable String cacheType,
+			@JsonProperty("cache_write_tokens") @Nullable Integer cacheWriteTokens) {
+
+		public PromptTokenDetailed(@Nullable Integer cachedTokens, @Nullable CacheCreation cacheCreation,
+				@Nullable Integer cacheCreationInputTokens, @Nullable String cacheType) {
+			this(cachedTokens, cacheCreation, cacheCreationInputTokens, cacheType, null);
+		}
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record CacheCreation(@JsonProperty("ephemeral_5m_input_tokens") Integer ephemeral5mInputTokens) {
+	public record CacheCreation(@JsonProperty("ephemeral_5m_input_tokens") @Nullable Integer ephemeral5mInputTokens,
+			@JsonProperty("ephemeral_1h_input_tokens") @Nullable Integer ephemeral1hInputTokens) {
+
+		public CacheCreation(@Nullable Integer ephemeral5mInputTokens) {
+			this(ephemeral5mInputTokens, null);
+		}
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)

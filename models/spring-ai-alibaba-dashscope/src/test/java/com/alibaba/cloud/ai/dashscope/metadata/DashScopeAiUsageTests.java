@@ -94,6 +94,8 @@ class DashScopeAiUsageTests {
 
 		// Verify getNativeUsage returns the same TokenUsage instance
 		assertThat(usage.getNativeUsage()).isSameAs(tokenUsage);
+		assertThat(usage.getCacheReadInputTokens()).isNull();
+		assertThat(usage.getCacheWriteInputTokens()).isNull();
 	}
 
 	@Test
@@ -132,6 +134,18 @@ class DashScopeAiUsageTests {
 		assertThat(nativeUsage.promptTokenDetailed().cacheType()).isEqualTo("ephemeral_5m");
 		assertThat(nativeUsage.promptTokenDetailed().cacheCreationInputTokens()).isEqualTo(1024);
 		assertThat(nativeUsage.promptTokenDetailed().cacheCreation().ephemeral5mInputTokens()).isEqualTo(1024);
+		assertThat(usage.getCacheReadInputTokens()).isEqualTo(128L);
+		assertThat(usage.getCacheWriteInputTokens()).isEqualTo(1024L);
+	}
+
+	@Test
+	void reportsProviderCacheWriteTokensWithoutCountingTheAliasTwice() {
+		var details = new PromptTokenDetailed(0, new CacheCreation(0, 2048), 2048, "ephemeral", 2048);
+		var usage = DashScopeAiUsage.from(new TokenUsage(128, 2304, 2432, null, null, null, null, null, null, details));
+
+		assertThat(usage.getPromptTokens()).isEqualTo(2304);
+		assertThat(usage.getCacheReadInputTokens()).isZero();
+		assertThat(usage.getCacheWriteInputTokens()).isEqualTo(2048L);
 	}
 
 	@Test

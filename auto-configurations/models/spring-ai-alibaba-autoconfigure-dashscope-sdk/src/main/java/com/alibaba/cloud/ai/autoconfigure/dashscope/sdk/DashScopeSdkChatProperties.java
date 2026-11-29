@@ -18,6 +18,7 @@ package com.alibaba.cloud.ai.autoconfigure.dashscope.sdk;
 
 import java.util.Map;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeCacheStrategy;
 import com.alibaba.cloud.ai.dashscope.sdk.chat.DashScopeSdkChatOptions;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -30,6 +31,17 @@ import org.springframework.boot.context.properties.DeprecatedConfigurationProper
 public class DashScopeSdkChatProperties extends DashScopeSdkParentProperties {
 
     public static final String CONFIG_PREFIX = "spring.ai.dashscope.sdk.chat";
+
+    /** Placement of explicit DashScope prompt cache breakpoints. */
+    private @Nullable DashScopeCacheStrategy cacheStrategy;
+
+    public @Nullable DashScopeCacheStrategy getCacheStrategy() {
+        return this.cacheStrategy;
+    }
+
+    public void setCacheStrategy(@Nullable DashScopeCacheStrategy cacheStrategy) {
+        this.cacheStrategy = cacheStrategy;
+    }
 
     public static final String DEFAULT_DEPLOYMENT_NAME = "qwen-plus";
 
@@ -285,6 +297,7 @@ public class DashScopeSdkChatProperties extends DashScopeSdkParentProperties {
 
     public DashScopeSdkChatOptions toOptions() {
         var builder = DashScopeSdkChatOptions.builder()
+                .cacheStrategy(this.cacheStrategy)
                 .model(this.model)
                 .stream(this.stream)
                 .temperature(this.temperature)
