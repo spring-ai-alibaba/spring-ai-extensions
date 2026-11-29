@@ -113,6 +113,22 @@ var model = DashScopeCompatibleChatModel.builder(options, transport).build();
 
 跨调用复用模型和连接池，在应用关闭时关闭 `transport`。取消流式订阅会关闭对应的 HTTP 订阅，缺少 `[DONE]` 的流会报告截断。调用方可以传入自己的 `WebClient.Builder` 保留过滤器和观测配置。
 
+### DashScope 提示词缓存
+
+模型支持显式缓存时，原生 HTTP starter 可以设置 `spring.ai.dashscope.chat.cache-strategy=system-only`，SDK starter 可以设置 `spring.ai.dashscope.sdk.chat.cache-strategy=system-only`。这会在开头的系统消息之后添加断点。两个 Chat Options builder 都提供 `.cacheStrategy(DashScopeCacheStrategy.SYSTEM_ONLY)`。
+
+`conversation-history` 还会在最后一条消息前为已有对话添加断点。`none` 只使用调用方在消息元数据中提供的断点，例如 `cache_control = Map.of("type", "ephemeral")`。隐式缓存由百炼管理。请保持断点前缀一致，并满足所用模型的最短输入要求。原生接口的缓存读写量可通过 `Usage.getCacheReadInputTokens()` 和 `Usage.getCacheWriteInputTokens()` 获取。
+
+Qwen4 的 OpenAI 兼容 Chat Completions 端点支持自动断点，TTL 可选 5 分钟或 1 小时。
+
+```java
+var cachedOptions = DashScopeCompatibleChatModel.withAutomaticPromptCache(options,
+        DashScopeCompatibleChatModel.PromptCacheTtl.ONE_HOUR);
+var model = DashScopeCompatibleChatModel.builder(cachedOptions, transport).build();
+```
+
+[百炼上下文缓存](https://docs.bailian.console.aliyun.com/zh/model-studio/context-cache) · [Qwen4 显式缓存](https://docs.bailian.console.aliyun.com/zh/model-studio/explicit-cache-qwen4)
+
 ### DashScope 模型选路与推理
 
 HTTP 和 SDK starter 会为已知模型选择 DashScope 原生端点。`qwen4-max`、

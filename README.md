@@ -113,6 +113,22 @@ var model = DashScopeCompatibleChatModel.builder(options, transport).build();
 
 Reuse the model and transport across calls and close the transport at application shutdown. This transport cancels the HTTP subscription and treats a missing `[DONE]` as an incomplete stream. A caller can supply its own `WebClient.Builder` for filters and observations.
 
+### DashScope prompt caching
+
+For models that support explicit caching, set `spring.ai.dashscope.chat.cache-strategy=system-only` for the native HTTP starter or `spring.ai.dashscope.sdk.chat.cache-strategy=system-only` for the SDK starter. This adds a breakpoint after the leading system messages. Both options builders expose `.cacheStrategy(DashScopeCacheStrategy.SYSTEM_ONLY)`.
+
+Use `conversation-history` to also add a breakpoint before the latest message. Use `none` to use only caller-supplied breakpoints in message metadata, for example `cache_control = Map.of("type", "ephemeral")`. The model's implicit cache remains provider-managed. Keep the prefix identical and meet the model-specific minimum length. Native responses expose cache usage through `Usage.getCacheReadInputTokens()` and `Usage.getCacheWriteInputTokens()`.
+
+For Qwen4 on the OpenAI-compatible Chat Completions endpoint, enable the provider's automatic breakpoint with a five-minute or one-hour TTL:
+
+```java
+var cachedOptions = DashScopeCompatibleChatModel.withAutomaticPromptCache(options,
+        DashScopeCompatibleChatModel.PromptCacheTtl.ONE_HOUR);
+var model = DashScopeCompatibleChatModel.builder(cachedOptions, transport).build();
+```
+
+[Native DashScope context cache](https://docs.bailian.console.aliyun.com/zh/model-studio/context-cache) · [Qwen4 prompt cache](https://docs.bailian.console.aliyun.com/zh/model-studio/explicit-cache-qwen4)
+
 ### DashScope model routing and reasoning
 
 The HTTP and SDK chat starters select the native generation endpoint for known models.
