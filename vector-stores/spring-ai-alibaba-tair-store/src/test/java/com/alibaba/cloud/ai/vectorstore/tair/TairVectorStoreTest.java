@@ -55,8 +55,9 @@ class TairVectorStoreTest {
 		assertThat(context.getOperationName()).isEqualTo("test_operation");
 		assertThat(context.getCollectionName()).isEqualTo("spring_ai_tair_vector_store"); // default
 																							// value
-		assertThat(context.getDimensions()).isEqualTo(1536); // default value
+		assertThat(context.getDimensions()).isNull();
 		assertThat(context.getSimilarityMetric()).isEqualTo("L2"); // default value
+		verifyNoInteractions(mockTairVectorApi);
 	}
 
 	@Test
@@ -133,8 +134,8 @@ class TairVectorStoreTest {
 		EmbeddingModel mockEmbeddingModel = mock(EmbeddingModel.class);
 
 		// Simulate index already exists
-		Map<String, String> existingIndex = new java.util.HashMap<>();
-		existingIndex.put("index_name", TairVectorStoreOptions.DEFAULT_INDEX_NAME);
+		Map<String, String> existingIndex = Map.of("index_name", TairVectorStoreOptions.DEFAULT_INDEX_NAME,
+				"dimension", "512");
 		when(mockTairVectorApi.tvsgetindex(anyString())).thenReturn(existingIndex);
 
 		TairVectorStore vectorStore = TairVectorStore.builder(mockTairVectorApi, mockEmbeddingModel)
@@ -148,6 +149,8 @@ class TairVectorStoreTest {
 		verify(mockTairVectorApi, never()).tvscreateindex(anyString(), anyInt(),
 				any(com.aliyun.tair.tairvector.params.IndexAlgorithm.class),
 				any(com.aliyun.tair.tairvector.params.DistanceMethod.class), any(String[].class));
+		assertThat(vectorStore.createObservationContextBuilder("test_operation").build().getDimensions())
+			.isEqualTo(512);
 	}
 
 }

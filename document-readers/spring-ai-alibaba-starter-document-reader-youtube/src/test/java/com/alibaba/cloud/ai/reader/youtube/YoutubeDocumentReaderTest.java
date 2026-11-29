@@ -15,12 +15,19 @@
  */
 package com.alibaba.cloud.ai.reader.youtube;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
-import java.util.List;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author XiaoYunTao
@@ -28,14 +35,39 @@ import java.util.List;
  */
 public class YoutubeDocumentReaderTest {
 
-	private static final Logger logger = LoggerFactory.getLogger(YoutubeDocumentReaderTest.class);
-
 	@Test
-	void bilibiliDocumentReaderTest() {
-		YoutubeDocumentReader youtubeDocumentReader = new YoutubeDocumentReader(
-				"https://www.youtube.com/watch?v=q-9wxg9tQRk");
-		List<Document> documents = youtubeDocumentReader.get();
-		logger.info("documents: {}", documents);
+	void readsCaptionsFromTheVideoPage() throws IOException {
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/captions", exchange -> {
+			byte[] transcript = "<transcript><text>Hello &amp; welcome.</text></transcript>"
+				.getBytes(StandardCharsets.UTF_8);
+			exchange.getResponseHeaders().set("Content-Type", "text/xml; charset=UTF-8");
+			exchange.sendResponseHeaders(200, transcript.length);
+			try (var response = exchange.getResponseBody()) {
+				response.write(transcript);
+			}
+		});
+		server.start();
+		try {
+			String watchUrl = "https://www.youtube.com/watch?v=test-video";
+			String page = """
+					<html><script>var ytInitialPlayerResponse = {
+					  "captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[
+					    {"languageCode":"en","baseUrl":"http://127.0.0.1:%d/captions"}
+					  ]}},"videoDetails":{}
+					};</script></html>
+					""".formatted(server.getAddress().getPort());
+			WebClient webClient = WebClient.builder().exchangeFunction(request -> {
+				assertThat(request.url()).hasToString(watchUrl);
+				return Mono.just(ClientResponse.create(HttpStatus.OK).body(page).build());
+			}).build();
+			var reader = new YoutubeDocumentReader(watchUrl, webClient);
+
+			assertThat(reader.get()).extracting(Document::getText).containsExactly("Language: en\nHello & welcome.\n\n\n");
+		}
+		finally {
+			server.stop(0);
+		}
 	}
 
 }
