@@ -17,6 +17,7 @@ package com.alibaba.cloud.ai.reader.youtube;
 
 import tools.jackson.databind.JsonNode;
 import org.apache.commons.lang3.StringEscapeUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.document.Document;
@@ -51,6 +52,8 @@ public class YoutubeDocumentReader implements DocumentReader {
 
 	private final String resourcePath;
 
+	private final WebClient webClient;
+
 	private static final int MEMORY_SIZE = 5;
 
 	private static final int BYTE_SIZE = 1024;
@@ -63,8 +66,13 @@ public class YoutubeDocumentReader implements DocumentReader {
 		.build();
 
 	public YoutubeDocumentReader(String resourcePath) {
+		this(resourcePath, WEB_CLIENT);
+	}
+
+	YoutubeDocumentReader(String resourcePath, WebClient webClient) {
 		Assert.hasText(resourcePath, "Query string must not be empty");
 		this.resourcePath = resourcePath;
+		this.webClient = webClient;
 		this.jsonMapper = JsonMapper.shared();
 	}
 
@@ -134,7 +142,7 @@ public class YoutubeDocumentReader implements DocumentReader {
 
 	private Mono<String> fetchHtmlContent(String url) {
 		// Use WebClient to fetch HTML content asynchronously
-		return WEB_CLIENT.get().uri(url).retrieve().bodyToMono(String.class);
+		return this.webClient.get().uri(url).retrieve().bodyToMono(String.class);
 	}
 
 	private @Nullable String extractCaptionsJson(String htmlContent) {
@@ -145,7 +153,7 @@ public class YoutubeDocumentReader implements DocumentReader {
 			int endIndex = htmlContent.indexOf("\"videoDetails", startIndex);
 			if (endIndex != -1) {
 				String captionsJsonString = htmlContent.substring(startIndex + marker.length(), endIndex);
-				return captionsJsonString.trim();
+				return StringUtils.removeEnd(captionsJsonString.trim(), ",");
 			}
 		}
 			return null;
