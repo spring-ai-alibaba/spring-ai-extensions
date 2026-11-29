@@ -1569,6 +1569,36 @@ class DashScopeChatModelTests {
     }
 
     @Test
+    void addsCacheBreakpointsToStablePrefixes() {
+        var messages = List.of(new SystemMessage("First instruction"), new SystemMessage("Stable instructions"),
+                new UserMessage("First question"), new AssistantMessage("First answer"), new UserMessage("Next question"));
+        var options = defaultOptions.mutate().cacheStrategy(DashScopeCacheStrategy.CONVERSATION_HISTORY).build();
+        var request = chatModel.createRequest(new Prompt(List.<Message>copyOf(messages), options.copy()));
+        var result = JsonMapper.shared().valueToTree(request);
+
+        assertThat(result.at("/input/messages/0/content").isTextual()).isTrue();
+        assertThat(result.at("/input/messages/1/content/0/cache_control/type").asText()).isEqualTo("ephemeral");
+        assertThat(result.at("/input/messages/2/content").isTextual()).isTrue();
+        assertThat(result.at("/input/messages/3/content/0/cache_control/type").asText()).isEqualTo("ephemeral");
+        assertThat(result.at("/input/messages/4/content").asText()).isEqualTo("Next question");
+        assertThat(messages.get(1).getMetadata()).doesNotContainKey("cache_control");
+    }
+
+    @Test
+    void preservesCallerBreakpointsAndRespectsTheBreakpointBudget() {
+        Message marked = UserMessage.builder().text("Stable context")
+                .metadata(Map.of("cache_control", Map.of("type", "ephemeral", "ttl", "5m"))).build();
+        var messages = List.of(new SystemMessage("Instructions"), marked, marked, marked, marked,
+                new UserMessage("Next question"));
+        var options = defaultOptions.mutate().cacheStrategy(DashScopeCacheStrategy.CONVERSATION_HISTORY).build();
+        var request = chatModel.createRequest(new Prompt(List.<Message>copyOf(messages), options));
+        var result = JsonMapper.shared().valueToTree(request);
+
+        assertThat(result.at("/input/messages/0/content").isTextual()).isTrue();
+        assertThat(result.at("/input/messages/4/content/0/cache_control/ttl").asText()).isEqualTo("5m");
+    }
+
+    @Test
     void testCreateRequestWithCacheControlInUserMessage() {
         // Test that createRequest properly converts cache_control to MediaContent
         Map<String, Object> cacheControl = Map.of("type", "ephemeral");

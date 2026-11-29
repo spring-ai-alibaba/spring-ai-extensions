@@ -16,6 +16,8 @@
 
 package com.alibaba.cloud.ai.autoconfigure.dashscope.sdk;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeCacheStrategy;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,7 @@ class DashScopeSdkPropertiesTests {
 		DashScopeSdkChatProperties properties = bind(DashScopeSdkChatProperties.CONFIG_PREFIX,
 				DashScopeSdkChatProperties.class,
 				"spring.ai.dashscope.sdk.chat.model", "qwen-sdk-test",
+				"spring.ai.dashscope.sdk.chat.cache-strategy", "conversation-history",
 				"spring.ai.dashscope.sdk.chat.temperature", "0.6",
 				"spring.ai.dashscope.sdk.chat.enable-search", "true",
 				"spring.ai.dashscope.sdk.chat.stream", "true",
@@ -55,6 +58,7 @@ class DashScopeSdkPropertiesTests {
 		DashScopeSdkChatOptions options = properties.toOptions();
 		assertThat(options).isNotNull();
 		assertThat(options.getModel()).isEqualTo("qwen-sdk-test");
+		assertThat(options.getCacheStrategy()).isEqualTo(DashScopeCacheStrategy.CONVERSATION_HISTORY);
 		assertThat(options.getTemperature()).isEqualTo(0.6d);
 		assertThat(options.getEnableSearch()).isTrue();
 		assertThat(options.getStream()).isTrue();

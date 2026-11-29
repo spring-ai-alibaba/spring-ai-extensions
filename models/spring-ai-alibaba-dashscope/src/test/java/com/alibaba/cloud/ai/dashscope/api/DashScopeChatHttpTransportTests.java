@@ -44,6 +44,7 @@ import reactor.netty.Connection;
 import reactor.netty.http.server.HttpServer;
 import reactor.netty.http.server.HttpServerResponse;
 import reactor.test.StepVerifier;
+import tools.jackson.databind.json.JsonMapper;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -161,6 +162,43 @@ class DashScopeChatHttpTransportTests {
 			var result = model(true, server, transport).call(new Prompt("hello"));
 			assertThat(result.getResult().getOutput().getText()).isEqualTo("ok");
 			assertThat(received.get()).contains("hello");
+		}
+		finally {
+			server.disposeNow();
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void sendsQwen4AutomaticCacheOptionsOnBlockingAndStreamingRequests(boolean stream) {
+		var received = new AtomicReference<String>();
+		var server = server((request, response) -> {
+			received.set(request.body());
+			return stream ? response.header("Content-Type", "text/event-stream")
+				.sendString(Flux.just(event(COMPAT_DELTA), event(COMPAT_COMPLETE), event("[DONE]")))
+				: response.header("Content-Type", "application/json").sendString(Mono.just(COMPAT_SYNC));
+		});
+		try (var transport = new DashScopeHttpTransport(DashScopeHttpTransport.Settings.defaults())) {
+			var base = OpenAiChatOptions.builder().apiKey("test")
+				.baseUrl("http://127.0.0.1:" + server.port() + "/compatible-mode/v1")
+				.model("qwen4-max").extraBody(Map.of("enable_thinking", false)).build();
+			var options = DashScopeCompatibleChatModel.withAutomaticPromptCache(base,
+					DashScopeCompatibleChatModel.PromptCacheTtl.ONE_HOUR);
+			var model = DashScopeCompatibleChatModel.builder(options, transport).build();
+			if (stream) {
+				model.stream(new Prompt("hello")).blockLast(WAIT);
+			}
+			else {
+				model.call(new Prompt("hello"));
+			}
+			var body = JsonMapper.shared().readTree(received.get());
+			assertThat(body.at("/prompt_cache_options/mode").asText()).isEqualTo("implicit");
+			assertThat(body.at("/prompt_cache_options/ttl").asText()).isEqualTo("1h");
+			assertThat(body.get("enable_thinking").asBoolean()).isFalse();
+			assertThat(base.getExtraBody()).doesNotContainKey("prompt_cache_options");
+			if (stream) {
+				assertThat(body.at("/stream_options/include_usage").asBoolean()).isTrue();
+			}
 		}
 		finally {
 			server.disposeNow();

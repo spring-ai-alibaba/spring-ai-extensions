@@ -15,6 +15,7 @@
  */
 package com.alibaba.cloud.ai.dashscope.sdk.chat;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeCacheStrategy;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -85,12 +86,24 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 	@JsonProperty("extra_body")
 	private final @Nullable Map<String, Object> extraBody;
 
+	private final @Nullable DashScopeCacheStrategy cacheStrategy;
+
 	protected DashScopeSdkChatOptions(@Nullable String model, @Nullable Boolean stream, @Nullable Double temperature,
 			@Nullable Integer seed, @Nullable Double topP, @Nullable Integer topK, @Nullable Object stop,
 			@Nullable Boolean enableSearch, @Nullable Integer maxTokens, @Nullable Boolean incrementalOutput,
 			@Nullable Double repetitionPenalty, @Nullable Object toolChoice, @Nullable Map<String, String> httpHeaders,
 			@Nullable List<ToolCallback> toolCallbacks, @Nullable Map<String, Object> toolContext,
 			@Nullable Map<String, Object> extraBody) {
+		this(model, stream, temperature, seed, topP, topK, stop, enableSearch, maxTokens, incrementalOutput,
+				repetitionPenalty, toolChoice, httpHeaders, toolCallbacks, toolContext, extraBody, null);
+	}
+
+	private DashScopeSdkChatOptions(@Nullable String model, @Nullable Boolean stream, @Nullable Double temperature,
+			@Nullable Integer seed, @Nullable Double topP, @Nullable Integer topK, @Nullable Object stop,
+			@Nullable Boolean enableSearch, @Nullable Integer maxTokens, @Nullable Boolean incrementalOutput,
+			@Nullable Double repetitionPenalty, @Nullable Object toolChoice, @Nullable Map<String, String> httpHeaders,
+			@Nullable List<ToolCallback> toolCallbacks, @Nullable Map<String, Object> toolContext,
+			@Nullable Map<String, Object> extraBody, @Nullable DashScopeCacheStrategy cacheStrategy) {
 		this.model = model;
 		this.stream = stream;
 		this.temperature = temperature;
@@ -107,6 +120,11 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 		this.toolCallbacks = toolCallbacks != null ? List.copyOf(toolCallbacks) : null;
 		this.toolContext = toolContext != null ? Map.copyOf(toolContext) : null;
 		this.extraBody = extraBody != null ? Map.copyOf(extraBody) : null;
+		this.cacheStrategy = cacheStrategy;
+	}
+
+	public @Nullable DashScopeCacheStrategy getCacheStrategy() {
+		return this.cacheStrategy;
 	}
 
     @SuppressWarnings("unchecked")
@@ -234,6 +252,7 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 				.httpHeaders(this.httpHeaders)
 				.toolCallbacks(this.toolCallbacks)
 				.toolContext(this.toolContext)
+				.cacheStrategy(this.cacheStrategy)
 				.extraBody(this.extraBody);
 	}
 
@@ -259,14 +278,15 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 				&& Objects.equals(this.repetitionPenalty, that.repetitionPenalty)
 				&& Objects.equals(this.toolChoice, that.toolChoice) && Objects.equals(this.httpHeaders, that.httpHeaders)
 				&& Objects.equals(this.toolCallbacks, that.toolCallbacks)
-				&& Objects.equals(this.toolContext, that.toolContext) && Objects.equals(this.extraBody, that.extraBody);
+				&& Objects.equals(this.toolContext, that.toolContext) && Objects.equals(this.extraBody, that.extraBody)
+				&& this.cacheStrategy == that.cacheStrategy;
 	}
 
 	@Override
 	public int hashCode() {
 		return Objects.hash(this.model, this.stream, this.temperature, this.seed, this.topP, this.topK, this.stop,
 				this.enableSearch, this.maxTokens, this.incrementalOutput, this.repetitionPenalty, this.toolChoice,
-				this.httpHeaders, this.toolCallbacks, this.toolContext, this.extraBody);
+				this.httpHeaders, this.toolCallbacks, this.toolContext, this.extraBody, this.cacheStrategy);
 	}
 
 	@Override
@@ -303,6 +323,13 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 		protected @Nullable Map<String, String> httpHeaders;
 
 		protected @Nullable Map<String, Object> extraBody;
+
+		protected @Nullable DashScopeCacheStrategy cacheStrategy;
+
+		public B cacheStrategy(@Nullable DashScopeCacheStrategy cacheStrategy) {
+			this.cacheStrategy = cacheStrategy;
+			return self();
+		}
 
 		@Override
 		public B clone() {
@@ -409,6 +436,9 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 		public B combineWith(ChatOptions.Builder<?> other) {
 			super.combineWith(other);
 			if (other instanceof AbstractBuilder<?> that) {
+				if (that.cacheStrategy != null) {
+					this.cacheStrategy = that.cacheStrategy;
+				}
 				if (that.stream != null) {
 					this.stream = that.stream;
 				}
@@ -472,7 +502,7 @@ public class DashScopeSdkChatOptions implements ToolCallingChatOptions {
 			return new DashScopeSdkChatOptions(this.model, this.stream, this.temperature, this.seed, this.topP,
 					this.topK, effectiveStop(), this.enableSearch, this.maxTokens, this.incrementalOutput,
 					this.repetitionPenalty, this.toolChoice, this.httpHeaders, this.toolCallbacks, this.toolContext,
-					this.extraBody);
+					this.extraBody, this.cacheStrategy);
 		}
 
 	}

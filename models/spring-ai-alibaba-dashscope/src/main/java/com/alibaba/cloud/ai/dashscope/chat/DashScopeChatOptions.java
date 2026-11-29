@@ -122,6 +122,8 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 
 	private final @Nullable Boolean multiModel;
 
+	private final @Nullable DashScopeCacheStrategy cacheStrategy;
+
 	@JsonIgnore
 	private final @Nullable Map<String, Object> toolContext;
 
@@ -139,6 +141,27 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 			@Nullable Map<String, Object> extraBody, @Nullable Map<String, String> httpHeaders,
 			@Nullable List<ToolCallback> toolCallbacks, @Nullable Boolean multiModel,
 			@Nullable Map<String, Object> toolContext) {
+		this(model, stream, temperature, topP, topK, enableThinking, preserveThinking, thinkingBudget,
+				reasoningEffort, toolStream, enableCodeInterpreter, repetitionPenalty, presencePenalty,
+				vlHighResolutionImages, vlEnableImageHwOutput, maxCompletionTokens, seed, incrementalOutput,
+				responseFormat, resultFormat, logprobs, topLogprobs, n, stop, tools, toolChoice, parallelToolCalls,
+				enableSearch, searchOptions, dataInspection, skill, extraBody, httpHeaders, toolCallbacks, multiModel,
+				toolContext, null);
+	}
+
+	private DashScopeChatOptions(@Nullable String model, @Nullable Boolean stream, @Nullable Double temperature,
+			@Nullable Double topP, @Nullable Integer topK, @Nullable Boolean enableThinking,
+			@Nullable Boolean preserveThinking, @Nullable Integer thinkingBudget, @Nullable String reasoningEffort,
+			@Nullable Boolean toolStream, @Nullable Boolean enableCodeInterpreter, @Nullable Double repetitionPenalty,
+			@Nullable Double presencePenalty, @Nullable Boolean vlHighResolutionImages,
+			@Nullable Boolean vlEnableImageHwOutput, @Nullable Integer maxCompletionTokens, @Nullable Integer seed,
+			@Nullable Boolean incrementalOutput, @Nullable ResponseFormat responseFormat, @Nullable String resultFormat,
+			@Nullable Boolean logprobs, @Nullable Integer topLogprobs, @Nullable Integer n, @Nullable Object stop,
+			@Nullable List<Tool> tools, @Nullable Object toolChoice, @Nullable Boolean parallelToolCalls,
+			@Nullable Boolean enableSearch, @Nullable SearchOptions searchOptions, @Nullable String dataInspection,
+			@Nullable List<Skill> skill, @Nullable Map<String, Object> extraBody, @Nullable Map<String, String> httpHeaders,
+			@Nullable List<ToolCallback> toolCallbacks, @Nullable Boolean multiModel,
+			@Nullable Map<String, Object> toolContext, @Nullable DashScopeCacheStrategy cacheStrategy) {
 
 		this.model = model;
 		this.stream = stream;
@@ -176,6 +199,11 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 		this.toolCallbacks = toolCallbacks != null ? List.copyOf(toolCallbacks) : null;
 		this.multiModel = multiModel;
 		this.toolContext = toolContext != null ? Map.copyOf(toolContext) : null;
+		this.cacheStrategy = cacheStrategy;
+	}
+
+	public @Nullable DashScopeCacheStrategy getCacheStrategy() {
+		return this.cacheStrategy;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -425,6 +453,7 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 			.httpHeaders(this.httpHeaders)
 			.toolCallbacks(this.toolCallbacks)
 			.multiModel(this.multiModel)
+			.cacheStrategy(this.cacheStrategy)
 			.toolContext(this.toolContext);
 	}
 
@@ -464,6 +493,7 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 				&& Objects.equals(this.extraBody, that.extraBody) && Objects.equals(this.httpHeaders, that.httpHeaders)
 				&& Objects.equals(this.toolCallbacks, that.toolCallbacks)
 				&& Objects.equals(this.multiModel, that.multiModel)
+				&& this.cacheStrategy == that.cacheStrategy
 				&& Objects.equals(this.toolContext, that.toolContext);
 	}
 
@@ -476,7 +506,7 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 				this.incrementalOutput, this.responseFormat, this.resultFormat, this.logprobs, this.topLogprobs,
 				this.n, this.stop, this.tools, this.toolChoice, this.parallelToolCalls, this.enableSearch,
 				this.searchOptions, this.dataInspection, this.skill, this.extraBody, this.httpHeaders,
-				this.toolCallbacks, this.multiModel, this.toolContext);
+				this.toolCallbacks, this.multiModel, this.toolContext, this.cacheStrategy);
 	}
 
 	@Override
@@ -563,6 +593,13 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 		protected @Nullable Map<String, String> httpHeaders;
 
 		protected @Nullable Boolean multiModel;
+
+		protected @Nullable DashScopeCacheStrategy cacheStrategy;
+
+		public B cacheStrategy(@Nullable DashScopeCacheStrategy cacheStrategy) {
+			this.cacheStrategy = cacheStrategy;
+			return self();
+		}
 
 		@Override
 		public B clone() {
@@ -762,6 +799,9 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 				this.maxTokens = null;
 			}
 			if (other instanceof AbstractBuilder<?> that) {
+				if (that.cacheStrategy != null) {
+					this.cacheStrategy = that.cacheStrategy;
+				}
 				if (that.stream != null) {
 					this.stream = that.stream;
 				}
@@ -896,7 +936,7 @@ public class DashScopeChatOptions implements ToolCallingChatOptions, StructuredO
 					this.incrementalOutput, this.responseFormat, this.resultFormat, this.logprobs, this.topLogprobs,
 					this.n, effectiveStop(), this.tools, this.toolChoice, this.parallelToolCalls, this.enableSearch,
 					this.searchOptions, this.dataInspection, this.skill, this.extraBody, this.httpHeaders,
-					this.toolCallbacks, this.multiModel, this.toolContext);
+					this.toolCallbacks, this.multiModel, this.toolContext, this.cacheStrategy);
 		}
 
 	}

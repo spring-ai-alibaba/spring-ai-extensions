@@ -15,6 +15,8 @@
  */
 package com.alibaba.cloud.ai.autoconfigure.dashscope;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeCacheStrategy;
+
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -53,12 +55,15 @@ class DashScopeChatHttpAutoConfigurationTests {
 					.withBean(WebClient.Builder.class, () -> WebClient.builder().filter((request, exchange) ->
 							exchange.exchange(ClientRequest.from(request).header("X-Client-Filter", "preserved").build())))
 					.withPropertyValues("spring.ai.dashscope.api-key=local-test",
+							"spring.ai.dashscope.chat.cache-strategy=system-only",
 							"spring.ai.dashscope.base-url=http://127.0.0.1:" + server.port(),
 							"spring.ai.dashscope.chat.http.first-chunk-timeout=1s",
 							"spring.ai.dashscope.chat.http.stream-read-timeout=10s",
 							"spring.ai.dashscope.chat.http.request-timeout=10s")
 					.run(context -> {
 						assertThat(context).hasSingleBean(DashScopeChatModel.class);
+						assertThat(context.getBean(DashScopeChatProperties.class).toOptions().getCacheStrategy())
+							.isEqualTo(DashScopeCacheStrategy.SYSTEM_ONLY);
 						long started = System.nanoTime();
 						assertThatThrownBy(() -> context.getBean(DashScopeChatModel.class)
 								.stream(new Prompt("local test")).blockLast(Duration.ofSeconds(5)))
