@@ -16,6 +16,7 @@
 package com.alibaba.cloud.ai.dashscope.metadata;
 
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.TokenUsage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.util.Assert;
 
@@ -26,7 +27,7 @@ import org.springframework.util.Assert;
  */
 public class DashScopeAiUsage implements Usage {
 
-	private final Object usage;
+	private final TokenUsage usage;
 
 	private final Integer inputTokens;
 
@@ -79,6 +80,26 @@ public class DashScopeAiUsage implements Usage {
 	@Override
 	public Object getNativeUsage() {
 		return this.usage;
+	}
+
+	@Override
+	public @Nullable Long getCacheReadInputTokens() {
+		var details = this.usage.promptTokenDetailed();
+		Integer count = details == null ? null : details.cachedTokens();
+		return count == null ? null : count.longValue();
+	}
+
+	@Override
+	public @Nullable Long getCacheWriteInputTokens() {
+		var details = this.usage.promptTokenDetailed();
+		if (details == null) {
+			return null;
+		}
+		Integer count = details.cacheWriteTokens();
+		if (count == null) {
+			count = details.cacheCreationInputTokens();
+		}
+		return count == null ? null : count.longValue();
 	}
 
 

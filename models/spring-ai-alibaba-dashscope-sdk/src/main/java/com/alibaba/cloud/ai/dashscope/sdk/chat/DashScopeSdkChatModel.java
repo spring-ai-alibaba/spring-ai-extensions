@@ -18,6 +18,7 @@ package com.alibaba.cloud.ai.dashscope.sdk.chat;
 import com.alibaba.cloud.ai.dashscope.sdk.common.DashScopeSdkException;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.ChatCompletionOutput;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.TokenUsage;
+import com.alibaba.cloud.ai.dashscope.chat.DashScopePromptCache;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatApiSpec.ToolCall;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatReasoning;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeMessageParts;
@@ -32,6 +33,7 @@ import com.alibaba.dashscope.aigc.generation.GenerationUsage;
 import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationParam;
 import com.alibaba.dashscope.common.DashScopeResult;
 import com.alibaba.dashscope.common.Message;
+import com.alibaba.dashscope.common.MessageContentText;
 import com.alibaba.dashscope.tools.FunctionDefinition;
 import com.alibaba.dashscope.tools.ToolBase;
 import com.alibaba.dashscope.tools.ToolCallBase;
@@ -543,16 +545,22 @@ public final class DashScopeSdkChatModel implements ChatModel {
 
 	private List<Message> toSdkMessages(Prompt prompt, DashScopeSdkChatOptions options) {
 		List<Message> sdkMessages = new ArrayList<>();
-		prompt.getInstructions().forEach(message -> {
+		var messages = prompt.getInstructions();
+		var breakpoints = cacheBreakpoints(prompt, options);
+		for (int i = 0; i < messages.size(); i++) {
+			var message = messages.get(i);
+			var cacheControl = breakpoints.get(i);
 			if (message.getMessageType() == MessageType.USER || message.getMessageType() == MessageType.SYSTEM) {
 				if (message instanceof UserMessage userMessage && DashScopeMessageParts.requiresBlocks(userMessage.getParts())) {
 					throw new IllegalArgumentException(
 							"DashScope SDK chat module currently supports text-only USER messages");
 				}
-				sdkMessages.add(Message.builder()
+				Message sdkMessage = Message.builder()
 					.role(message.getMessageType().name().toLowerCase(Locale.ROOT))
 					.content(message.getText())
-					.build());
+					.build();
+				applyCacheControl(sdkMessage, cacheControl);
+				sdkMessages.add(sdkMessage);
 			}
 			else if (message.getMessageType() == MessageType.ASSISTANT) {
 				AssistantMessage assistantMessage = (AssistantMessage) message;
@@ -562,6 +570,7 @@ public final class DashScopeSdkChatModel implements ChatModel {
 					.role("assistant")
 					.content(assistantMessage.getText())
 					.build();
+				applyCacheControl(sdkMessage, cacheControl);
 				if (!CollectionUtils.isEmpty(assistantMessage.getToolCalls())) {
 					sdkMessage.setToolCalls(toDashScopeToolCalls(assistantMessage.getToolCalls()));
 				}
@@ -575,26 +584,59 @@ public final class DashScopeSdkChatModel implements ChatModel {
 			}
 			else if (message.getMessageType() == MessageType.TOOL) {
 				ToolResponseMessage toolMessage = (ToolResponseMessage) message;
-				toolMessage.getResults().forEach(result -> sdkMessages.add(Message.builder().role("tool")
-					.name(result.name()).toolCallId(DashScopeMessageParts.toolCallId(result))
-					.content(DashScopeMessageParts.toolResultText(result)).build()));
+				var results = toolMessage.getResults();
+				for (int j = 0; j < results.size(); j++) {
+					var result = results.get(j);
+					Message sdkMessage = Message.builder().role("tool").name(result.name())
+						.toolCallId(DashScopeMessageParts.toolCallId(result))
+						.content(DashScopeMessageParts.toolResultText(result)).build();
+					if (j == results.size() - 1) {
+						applyCacheControl(sdkMessage, cacheControl);
+					}
+					sdkMessages.add(sdkMessage);
+				}
 			}
 			else {
 				throw new IllegalArgumentException("Unsupported message type: " + message.getMessageType());
 			}
-		});
+		}
 		return sdkMessages;
+	}
+
+	private Map<Integer, Map<String, String>> cacheBreakpoints(Prompt prompt, DashScopeSdkChatOptions options) {
+		var strategy = options.getCacheStrategy();
+		return DashScopePromptCache.breakpoints(prompt.getInstructions(),
+				strategy != null ? strategy : this.defaultOptions.getCacheStrategy());
+	}
+
+	private static void applyCacheControl(Message message, @Nullable Map<String, String> control) {
+		if (control == null) {
+			return;
+		}
+		var cacheControl = MessageContentText.CacheControl.builder().type(control.get("type")).ttl(control.get("ttl"));
+		message.setContents(List.of(MessageContentText.builder().type("text").text(message.getContent())
+			.cacheControl(cacheControl.build()).build()));
+		message.setContent(null);
 	}
 
 	private List<Object> toSdkMultimodalMessages(Prompt prompt, DashScopeSdkChatOptions options) {
 		List<Object> messages = new ArrayList<>();
-		for (var message : prompt.getInstructions()) {
+		var instructions = prompt.getInstructions();
+		var breakpoints = cacheBreakpoints(prompt, options);
+		for (int i = 0; i < instructions.size(); i++) {
+			var message = instructions.get(i);
+			var cacheControl = breakpoints.get(i);
 			if (message instanceof ToolResponseMessage toolMessage) {
-				for (var result : toolMessage.getResults()) {
+				var results = toolMessage.getResults();
+				for (int j = 0; j < results.size(); j++) {
+					var result = results.get(j);
 					Map<String, Object> tool = new LinkedHashMap<>();
 					tool.put("role", "tool");
 					tool.put("tool_call_id", DashScopeMessageParts.toolCallId(result));
-					tool.put("content", DashScopeMessageParts.toolResultText(result));
+					String text = DashScopeMessageParts.toolResultText(result);
+					Object content = cacheControl != null && j == results.size() - 1
+							? List.of(Map.of("text", text, "cache_control", cacheControl)) : text;
+					tool.put("content", content);
 					if (result.name() != null) {
 						tool.put("name", result.name());
 					}
@@ -605,14 +647,16 @@ public final class DashScopeSdkChatModel implements ChatModel {
 			Map<String, Object> entry = new LinkedHashMap<>();
 			entry.put("role", message.getMessageType().name().toLowerCase(Locale.ROOT));
 			if (message instanceof UserMessage userMessage) {
-				entry.put("content", sdkContent(userMessage.getParts()));
+				entry.put("content", sdkContent(userMessage.getParts(), cacheControl));
 			}
 			else if (message instanceof AssistantMessage assistant) {
-				entry.put("content", sdkContent(assistant.getParts()));
+				entry.put("content", sdkContent(assistant.getParts(), cacheControl));
 			}
 			else {
 				String text = Objects.requireNonNullElse(message.getText(), "");
-				entry.put("content", text.isEmpty() ? List.of() : List.of(Map.of("text", text)));
+				Object content = cacheControl != null ? List.of(Map.of("text", text, "cache_control", cacheControl))
+						: text.isEmpty() ? List.of() : List.of(Map.of("text", text));
+				entry.put("content", content);
 			}
 			if (message instanceof AssistantMessage assistant) {
 				if (!assistant.getToolCalls().isEmpty()) {
@@ -640,14 +684,16 @@ public final class DashScopeSdkChatModel implements ChatModel {
 		return options.getExtraBody() == null || !Boolean.FALSE.equals(options.getExtraBody().get("preserve_thinking"));
 	}
 
-	private static List<Object> sdkContent(List<MessagePart> parts) {
+	private static List<Object> sdkContent(List<MessagePart> parts, @Nullable Map<String, String> cacheControl) {
 		List<Object> content = new ArrayList<>();
+		int lastText = -1;
 		for (var part : parts) {
 			var block = DashScopeMessageParts.replayBlock(part);
 			if (block != null) {
 				content.add(JSON.convertValue(block, Object.class));
 			}
 			else if (part instanceof TextPart text) {
+				lastText = content.size();
 				content.add(Map.of("text", text.text()));
 			}
 			else if (part instanceof MediaPart media) {
@@ -655,6 +701,14 @@ public final class DashScopeSdkChatModel implements ChatModel {
 				Assert.isTrue(List.of("image", "audio", "video").contains(kind),
 						"Unsupported media type for DashScope SDK multimodal chat: " + media.media().getMimeType());
 				content.add(Map.of(kind, DashScopeMessageParts.mediaData(media.media())));
+			}
+		}
+		if (cacheControl != null && !content.isEmpty()) {
+			int index = lastText >= 0 ? lastText : content.size() - 1;
+			if (content.get(index) instanceof Map<?, ?> block) {
+				Map<Object, Object> cached = new LinkedHashMap<>(block);
+				cached.put("cache_control", cacheControl);
+				content.set(index, cached);
 			}
 		}
 		return content;

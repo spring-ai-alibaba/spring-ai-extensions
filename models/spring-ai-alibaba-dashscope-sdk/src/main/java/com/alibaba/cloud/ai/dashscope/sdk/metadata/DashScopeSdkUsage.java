@@ -17,6 +17,7 @@
 package com.alibaba.cloud.ai.dashscope.sdk.metadata;
 
 import com.alibaba.dashscope.aigc.generation.GenerationUsage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.util.Assert;
 
@@ -60,6 +61,20 @@ public class DashScopeSdkUsage implements Usage {
 	@Override
 	public Object getNativeUsage() {
 		return this.usage;
+	}
+
+	@Override
+	public @Nullable Long getCacheReadInputTokens() {
+		var details = this.usage.getPromptTokensDetails();
+		Integer count = details == null ? null : details.getCachedTokens();
+		return count == null ? null : count.longValue();
+	}
+
+	@Override
+	public @Nullable Long getCacheWriteInputTokens() {
+		var details = this.usage.getPromptTokensDetails();
+		Integer count = details == null ? null : details.getCacheCreationInputTokens();
+		return count == null ? null : count.longValue();
 	}
 
 	@Override

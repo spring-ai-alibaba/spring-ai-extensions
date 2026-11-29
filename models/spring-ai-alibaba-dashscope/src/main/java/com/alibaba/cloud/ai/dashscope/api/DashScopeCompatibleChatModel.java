@@ -18,6 +18,7 @@ package com.alibaba.cloud.ai.dashscope.api;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -71,6 +72,34 @@ public final class DashScopeCompatibleChatModel {
 	private static final String DEFAULT_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
 	private DashScopeCompatibleChatModel() {
+	}
+
+	/** Cache lifetimes supported by Qwen4 Chat Completions. */
+	public enum PromptCacheTtl {
+
+		FIVE_MINUTES("5m"),
+
+		ONE_HOUR("1h");
+
+		private final String value;
+
+		PromptCacheTtl(String value) {
+			this.value = value;
+		}
+
+	}
+
+	/**
+	 * Enables the provider-managed breakpoint at the end of the input for Qwen4.
+	 * Pass the returned options to {@link #builder(OpenAiChatOptions, DashScopeHttpTransport)}.
+	 */
+	public static OpenAiChatOptions withAutomaticPromptCache(OpenAiChatOptions options, PromptCacheTtl ttl) {
+		Map<String, Object> extraBody = new LinkedHashMap<>();
+		if (options.getExtraBody() != null) {
+			extraBody.putAll(options.getExtraBody());
+		}
+		extraBody.put("prompt_cache_options", Map.of("mode", "implicit", "ttl", ttl.value));
+		return options.mutate().extraBody(extraBody).build();
 	}
 
 	/**

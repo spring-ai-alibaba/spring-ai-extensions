@@ -402,14 +402,20 @@ public final class DashScopeChatModel implements ChatModel {
 
 		List<ToolDefinition> toolDefinitions = this.toolCallingManager.resolveToolDefinitions(requestOptions);
 		boolean multiModel = isMultiModel(requestOptions);
+		List<Message> messages = prompt.getInstructions();
+		var cacheStrategy = requestOptions.getCacheStrategy();
+		if (cacheStrategy == null) {
+			cacheStrategy = this.defaultOptions.getCacheStrategy();
+		}
+		var breakpoints = DashScopePromptCache.breakpoints(messages, cacheStrategy);
 
 		return ChatCompletionRequest.builder()
 			.model(requestOptions.getModel())
-			.input(new Input(prompt.getInstructions()
-				.stream()
-				.map(message -> toDashScopeMessage(message, multiModel,
+			.input(new Input(IntStream.range(0, messages.size())
+				.mapToObj(index -> toDashScopeMessage(messages.get(index), multiModel,
 						!Boolean.FALSE.equals(requestOptions.getPreserveThinking()),
-							multiModel && DashScopeChatEndpoints.supportsEncryptedThinking(requestOptions.getModel())))
+						multiModel && DashScopeChatEndpoints.supportsEncryptedThinking(requestOptions.getModel()),
+						breakpoints.get(index)))
 				.flatMap(List::stream)
 				.toList()))
 			.parameters(toDashScopeChatRequestParameter(requestOptions, toolDefinitions))
@@ -417,10 +423,9 @@ public final class DashScopeChatModel implements ChatModel {
 	}
 
 	private List<Input.ChatCompletionMessage> toDashScopeMessage(Message message, boolean multiModel,
-			boolean preserveThinking, boolean encryptedThinking) {
+			boolean preserveThinking, boolean encryptedThinking, @Nullable Map<String, String> cacheControl) {
 		if (message.getMessageType() == MessageType.USER || message.getMessageType() == MessageType.SYSTEM) {
 			Object content = message.getText();
-			Map<String, String> cacheControl = extractCacheControl(message);
 
 			if (message instanceof UserMessage userMessage && (multiModel || cacheControl != null
 					|| DashScopeMessageParts.requiresBlocks(userMessage.getParts()))) {
@@ -438,7 +443,6 @@ public final class DashScopeChatModel implements ChatModel {
 				.build());
 		}
 		if (message instanceof ToolResponseMessage toolMessage) {
-			var cacheControl = extractCacheControl(message);
 			var results = toolMessage.getResults();
 			return IntStream.range(0, results.size()).mapToObj(i -> {
 				var result = results.get(i);
@@ -452,7 +456,6 @@ public final class DashScopeChatModel implements ChatModel {
 		if (message.getMessageType() == MessageType.ASSISTANT) {
 			AssistantMessage assistantMessage = (AssistantMessage) message;
             Object content = assistantMessage.getText();
-            Map<String, String> cacheControl = extractCacheControl(message);
             if (DashScopeMessageParts.requiresBlocks(assistantMessage.getParts())) {
                 Assert.isTrue(multiModel, "DashScope assistant media and provider blocks require a multimodal endpoint");
                 content = convertMediaContent(assistantMessage.getParts(), null, cacheControl);
@@ -518,31 +521,6 @@ public final class DashScopeChatModel implements ChatModel {
 		HttpHeaders httpHeaders = new HttpHeaders();
 		headers.forEach(httpHeaders::add);
 		return httpHeaders;
-	}
-
-	@SuppressWarnings("unchecked")
-	private @Nullable Map<String, String> extractCacheControl(Message message) {
-		if (message.getMetadata() == null) {
-			return null;
-		}
-		Object cacheControlObj = message.getMetadata().get(DashScopeApiConstants.CACHE_CONTROL);
-		if (cacheControlObj instanceof Map<?, ?> rawMap) {
-			try {
-				Map<String, String> cacheControl = new HashMap<>();
-				for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
-					if (entry.getKey() instanceof String key && entry.getValue() instanceof String value) {
-						cacheControl.put(key, value);
-					}
-				}
-				if (!cacheControl.isEmpty()) {
-					return cacheControl;
-				}
-			}
-			catch (ClassCastException ex) {
-				logger.warn("DashScopeChatModel extractCacheControl Invalid cache_control format in message metadata");
-			}
-		}
-		return null;
 	}
 
 	private List<Object> convertMediaContent(List<MessagePart> parts, @Nullable Object configuredFormat,
