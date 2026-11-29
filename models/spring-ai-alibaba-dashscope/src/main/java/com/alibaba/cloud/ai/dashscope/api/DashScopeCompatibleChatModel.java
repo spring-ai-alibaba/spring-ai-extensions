@@ -270,8 +270,8 @@ public final class DashScopeCompatibleChatModel {
 
 		@Override
 		public CompletableFuture<HttpResponse> executeAsync(HttpRequest request, RequestOptions options) {
-			var exchangeFuture = exchange(request, options).toFuture();
-			var responseFuture = exchangeFuture.thenApply(
+			CompletableFuture<@Nullable HttpResponse> exchangeFuture = exchange(request, options).toFuture();
+			CompletableFuture<HttpResponse> responseFuture = exchangeFuture.thenApply(
 					response -> Objects.requireNonNull(response, "DashScope HTTP exchange ended without a response"));
 			responseFuture.whenComplete((response, error) -> {
 				if (responseFuture.isCancelled()) {
