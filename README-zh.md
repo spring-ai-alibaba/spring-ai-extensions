@@ -12,7 +12,7 @@
 
 1. 需要 JDK 17+
 2. 如果遇到任何 `spring-ai` 依赖问题，请查看 [FAQ 页面](https://java2ai.com/docs/1.0.0.2/faq) 了解如何配置 `spring-milestones` Maven 仓库
-3. 扩展版本 `2.1.0.0` 使用 Spring AI `2.1.0` 和 Spring Boot `4.2.0`。如需在下方示例中使用本地构建的构件，请运行 `mvn install -DskipTests`。
+3. 扩展版本 `2.1.0.1` 使用 Spring AI `2.1.0` 和 Spring Boot `4.2.0`。如需在下方示例中使用本地构建的构件，请运行 `mvn install -DskipTests`。
 
 ### 使用 `ChatClient` 开发聊天机器人
 
@@ -25,7 +25,7 @@
     <dependency>
       <groupId>com.alibaba.cloud.ai</groupId>
       <artifactId>spring-ai-alibaba-extensions-bom</artifactId>
-      <version>2.1.0.0</version>
+      <version>2.1.0.1</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
