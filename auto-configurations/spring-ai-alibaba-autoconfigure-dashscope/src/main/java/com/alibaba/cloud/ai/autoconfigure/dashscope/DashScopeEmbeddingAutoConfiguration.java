@@ -52,7 +52,8 @@ import static com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeConnectionUt
 		SpringAiRetryAutoConfiguration.class })
 @ConditionalOnDashScopeEnabled
 @ConditionalOnClass(DashScopeApi.class)
-@ConditionalOnProperty(name = SpringAIModelProperties.TEXT_EMBEDDING_MODEL, havingValue = SpringAIAlibabaModels.DASHSCOPE,
+@ConditionalOnProperty(name = { SpringAIModelProperties.EMBEDDING_MODEL, SpringAIModelProperties.TEXT_EMBEDDING_MODEL },
+		havingValue = SpringAIAlibabaModels.DASHSCOPE,
 		matchIfMissing = true)
 @EnableConfigurationProperties({ DashScopeConnectionProperties.class, DashScopeEmbeddingProperties.class })
 public class DashScopeEmbeddingAutoConfiguration {
