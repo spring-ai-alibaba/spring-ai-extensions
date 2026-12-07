@@ -53,4 +53,24 @@ class DashScopeEmbeddingAutoConfigurationTests {
 			.run(context -> assertThat(context).hasSingleBean(DashScopeEmbeddingModel.class));
 	}
 
+	@Test
+	void textEmbeddingSelectionOverridesGenericEmbeddingSelection() {
+		this.contextRunner
+			.withPropertyValues("spring.ai.model.embedding=openai", "spring.ai.model.embedding.text=dashscope")
+			.run(context -> assertThat(context).hasSingleBean(DashScopeEmbeddingModel.class));
+	}
+
+	@Test
+	void textEmbeddingSelectionCanDisableLegacyDashScopeSelection() {
+		this.contextRunner
+			.withPropertyValues("spring.ai.model.embedding=dashscope", "spring.ai.model.embedding.text=openai")
+			.run(context -> assertThat(context).doesNotHaveBean(DashScopeEmbeddingModel.class));
+	}
+
+	@Test
+	void legacyDashScopeSelectionIsStillSupported() {
+		this.contextRunner.withPropertyValues("spring.ai.model.embedding=dashscope")
+			.run(context -> assertThat(context).hasSingleBean(DashScopeEmbeddingModel.class));
+	}
+
 }
